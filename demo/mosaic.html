@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>ceefax-ui — mosaic helpers demo</title>
+    <link rel="icon" href="../public/favicon.svg" />
+    <link rel="stylesheet" href="../src/index.css" />
+    <script type="module">
+      // The demo imports the source; a consumer writes: import { cell, toMosaic } from '@peamlo/ceefax-ui/mosaic'
+      import { cell, toMosaic } from '../src/mosaic.js';
+
+      const $ = (id) => document.getElementById(id);
+      const art = $('art');
+      const out = $('out');
+      const sep = $('separated');
+      const variant = $('variant');
+      const code = $('code');
+      const sum = $('sum');
+      const sumOut = $('sum-out');
+
+      const render = () => {
+        const options = { separated: sep.checked };
+        const rows = art.value.split('\n');
+        const text = toMosaic(rows, options);
+        out.textContent = text;
+        if (sep.checked) out.setAttribute('data-mosaic', 'separated');
+        else out.removeAttribute('data-mosaic');
+        out.dataset.variant = variant.value;
+        const size = `${Math.ceil(Math.max(0, ...rows.map((r) => r.length)) / 2)} × ${Math.ceil(rows.length / 3)} cells`;
+        $('size').textContent = size;
+        code.textContent = `<span class="cf-mosaic"${sep.checked ? ' data-mosaic="separated"' : ''} aria-hidden="true" data-variant="${variant.value}">${text}</span>`;
+        const n = Math.min(63, Math.max(0, Number(sum.value) || 0));
+        sumOut.textContent = `cell(${n}${sep.checked ? ', { separated: true }' : ''}) → ${cell(n, options) === ' ' ? '(space)' : cell(n, options)}`;
+      };
+      for (const el of [art, sep, variant, sum]) el.addEventListener('input', render);
+      render();
+    </script>
+    <style>
+      body {
+        margin: 0;
+        background: var(--cf-bg);
+        color: var(--cf-fg);
+      }
+      .wrap {
+        max-width: 56rem;
+        margin: 0 auto;
+        padding: 1.5rem 1rem 3rem;
+      }
+      textarea {
+        width: 100%;
+        font-family: 'Bedstead', monospace;
+        min-height: 12rem;
+      }
+      pre {
+        overflow-x: auto;
+        margin: 0;
+        padding: 0.75rem;
+        border: 1px solid currentcolor;
+      }
+      #code {
+        font-family: 'Bedstead Mosaic', 'Bedstead Cell', 'Bedstead', monospace;
+      }
+      .stage {
+        display: grid;
+        gap: 1.5rem;
+        grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+      }
+      .stage > * {
+        min-width: 0;
+      }
+      .big {
+        font-size: 3rem;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="wrap cf-stack" data-gap="5">
+      <header class="cf-stack" data-gap="2">
+        <h1>MOSAIC HELPERS</h1>
+        <p>
+          Draw with <code>#</code> (lit) and anything else (off). Every 2 × 3 pixels become one mosaic character, which
+          drops straight into a <code>cf-mosaic</code> span. No JavaScript reaches the page when you convert at build
+          time.
+        </p>
+      </header>
+
+      <section class="cf-stack" data-gap="3" aria-labelledby="try">
+        <h2 id="try">TRY IT</h2>
+        <div class="stage">
+          <div class="cf-stack" data-gap="2">
+            <label for="art">Pixel rows</label>
+            <textarea id="art" class="cf-input" spellcheck="false" rows="8">
+.##.##..
+#######.
+#######.
+.#####..
+..###...
+...#....</textarea>
+            <div class="cf-cluster" data-gap="4" data-align="center">
+              <label><input class="cf-checkbox" type="checkbox" id="separated" /> Separated</label>
+              <label for="variant">Ink</label>
+              <select class="cf-select" id="variant">
+                <option>red</option>
+                <option>green</option>
+                <option>yellow</option>
+                <option>blue</option>
+                <option>cyan</option>
+                <option>magenta</option>
+              </select>
+            </div>
+          </div>
+          <div class="cf-stack" data-gap="2">
+            <p>Result, <span id="size"></span>:</p>
+            <div class="big">
+              <span class="cf-mosaic" id="out" role="img" aria-label="Your picture" data-variant="red"></span>
+            </div>
+          </div>
+        </div>
+        <p>The markup to ship:</p>
+        <pre><code id="code"></code></pre>
+      </section>
+
+      <section class="cf-stack" data-gap="3" aria-labelledby="cell">
+        <h2 id="cell">ONE CELL</h2>
+        <p>
+          <code>cell(sum)</code> turns a block sum into a character. Blocks 1, 2, 4, 8, 16 and 32 run left to right, top
+          to bottom, and are added up. 0 is a space.
+        </p>
+        <div class="cf-cluster" data-gap="3" data-align="center">
+          <label for="sum">Sum (0–63)</label>
+          <input class="cf-input" id="sum" type="number" min="0" max="63" value="62" style="width: 6rem" />
+          <code id="sum-out"></code>
+        </div>
+        <p>
+          Unicode encodes 21, 42 and 63 as older block elements (▌ ▐ █), so the sextant range has gaps there; the helper
+          handles them. The separated look uses its own range (U+1CE51–1CE8F) with no gaps.
+        </p>
+      </section>
+
+      <section class="cf-stack" data-gap="3" aria-labelledby="use">
+        <h2 id="use">USE IT</h2>
+        <p>Import it. It is its own opt-in export, so the CSS entry points never pull it in.</p>
+        <pre><code>import { cell, toMosaic } from '@peamlo/ceefax-ui/mosaic';
+
+toMosaic(['#.', '..', '..'])                  // '🬀' (block 1, top left)
+toMosaic(rows, { separated: true })          // separated characters
+cell(63)                                     // '█'
+cell(21)                                     // '▌'
+cell(0)                                      // ' '</code></pre>
+        <p>In an Astro page it runs in the frontmatter at build time, so the browser gets characters and no script:</p>
+        <pre><code>---
+import { toMosaic } from '@peamlo/ceefax-ui/mosaic';
+const heart = toMosaic(['.##.##..', '#######.', '#######.', '.#####..', '..###...', '...#....']);
+---
+&lt;span class="cf-mosaic" aria-hidden="true" data-variant="red"&gt;{heart}&lt;/span&gt;</code></pre>
+        <ul class="cf-stack" data-gap="1">
+          <li>Rows whose height is not a multiple of 3, or whose width is odd, are padded with unlit pixels.</li>
+          <li>Each group of three pixel rows becomes one line, joined by newlines.</li>
+          <li>
+            Give a picture that means something <code>role="img"</code> and an <code>aria-label</code>; give a
+            decoration <code>aria-hidden="true"</code>.
+          </li>
+          <li>The option is named: <code>{ separated: true }</code>, never a bare <code>true</code>.</li>
+        </ul>
+      </section>
+    </main>
+  </body>
+</html>
